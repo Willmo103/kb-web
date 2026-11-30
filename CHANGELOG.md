@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added **"Test Connection & Credentials"** button in `options.html` / `options.js` and automatic `/api/import/html` path normalization in `background.js`.
 
 ### Fixed
+- **Import Timeout Resilience Across All Ingestion Endpoints (`routers/api.py`, `routers/cli_api.py`, `config.py`)**:
+  - Removed duplicate `ollama_timeout` property override in `config.py` that bypassed `float(...)` conversion.
+  - Updated `handle_page_import` (`/api/import/page`) to persist `FetchedPage` immediately and run LLM curation asynchronously in `BackgroundTasks` via `_curate_imported_html_page` (matching `/api/import/html`).
+  - Updated `cli_import_url` (`/api/cli/import/url`) to log Ollama timeout/extraction failures as warnings and still persist the fetched page for background worker auto-curation instead of raising HTTP 500.
 - **Browser Extension `/api/import/html` Ollama `ReadTimeout` Crash (`routers/api.py`)**:
   - Updated `handle_html_import` to persist the scraped `FetchedPage` (and cache page images) immediately before scheduling LLM wiki/tag/embedding curation in `BackgroundTasks` (`_curate_imported_html_page`), wrapped in graceful error handling so an Ollama `httpx.ReadTimeout` logs cleanly and leaves the page ready for the background worker instead of failing with HTTP 500.
 - **CLI API Key Authentication & Missing Action Endpoint (`routers/cli_api.py`)**:

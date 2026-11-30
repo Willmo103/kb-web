@@ -44,22 +44,24 @@ def _curate_imported_html_page(page_data: HTMLPage, view_url: str) -> None:
     wiki_entry = None
     tags = None
 
-    try:
-        wiki_entry = extract_wiki_content(page_data, config, client)
-        if wiki_entry:
-            page_data.description = wiki_entry
-            if wiki_entry.strip().startswith("#"):
-                first_line = wiki_entry.strip().split("\n")[0]
-                page_data.title = first_line.replace("#", "").strip()
-    except Exception as e:
-        logger.warning(f"Wiki extraction failed/timed out for {page_data.url} (will retry via worker): {e}")
+    if not page_data.description:
+        try:
+            wiki_entry = extract_wiki_content(page_data, config, client)
+            if wiki_entry:
+                page_data.description = wiki_entry
+                if wiki_entry.strip().startswith("#"):
+                    first_line = wiki_entry.strip().split("\n")[0]
+                    page_data.title = first_line.replace("#", "").strip()
+        except Exception as e:
+            logger.warning(f"Wiki extraction failed/timed out for {page_data.url} (will retry via worker): {e}")
 
-    try:
-        tags = extract_tags_content(page_data, config, client)
-        if tags:
-            page_data.tags = tags
-    except Exception as e:
-        logger.warning(f"Tag extraction failed/timed out for {page_data.url} (will retry via worker): {e}")
+    if not page_data.tags:
+        try:
+            tags = extract_tags_content(page_data, config, client)
+            if tags:
+                page_data.tags = tags
+        except Exception as e:
+            logger.warning(f"Tag extraction failed/timed out for {page_data.url} (will retry via worker): {e}")
 
     serialized, creator = serialize_page_for_db(page_data)
     try:
@@ -226,7 +228,11 @@ def handle_html_import(
 @router.post(
     "/api/import/page", dependencies=[Depends(verify_api_key)], response_model=None
 )
-def handle_page_import(payload: HTMLPage, request: Request) -> dict:
+def handle_page_import(
+    payload: HTMLPage,
+    request: Request,
+    background_tasks: BackgroundTasks,
+) -> dict:
     """Accepts full HTMLPage Pydantic payloads (e.g. from kb-rss) and processes/saves them."""
     video_id = extract_youtube_video_id(payload.url)
     if video_id:
@@ -283,18 +289,6 @@ def handle_page_import(payload: HTMLPage, request: Request) -> dict:
     except Exception:
         pass
 
-    client = _get_ollama_client()
-    if not payload.description:
-        wiki_entry = extract_wiki_content(payload, config, client)
-        payload.description = wiki_entry
-
-        if wiki_entry.strip().startswith("#"):
-            first_line = wiki_entry.strip().split("\n")[0]
-            payload.title = first_line.replace("#", "").strip()
-
-    if not payload.tags:
-        payload.tags = extract_tags_content(payload, config, client)
-
     serialized, creator = serialize_page_for_db(payload)
     with db_session() as session:
         page = session.query(FetchedPage).filter_by(url=payload.url).first()
@@ -304,11 +298,7 @@ def handle_page_import(payload: HTMLPage, request: Request) -> dict:
         else:
             session.add(FetchedPage(**serialized))
 
-    save_youtube_metadata_helper(None, payload.url, creator)
-    update_article_embedding(None, payload.url, config, client)
-    generate_gemma_embeddings_for_page(None, payload.url, config, client)
-
-    post_to_gotify(config, _jinja_env, payload, view_url)
+    background_tasks.add_task(_curate_imported_html_page, payload, view_url)
 
     return {"status": "success", "url": payload.url, "view_url": view_url}
 
