@@ -948,15 +948,6 @@ class Config:
         self._write_db_setting("settings_ollama", "similarity_threshold", float(value))
 
     @property
-    def ollama_timeout(self) -> float:
-        return self._read_db_setting("settings_ollama", "ollama_timeout", self._ollama_timeout)
-
-    @ollama_timeout.setter
-    def ollama_timeout(self, value: float) -> None:
-        self._ollama_timeout = float(value)
-        self._write_db_setting("settings_ollama", "ollama_timeout", float(value))
-
-    @property
     def rag_search_top_k(self) -> int:
         return self._read_db_setting("settings_ollama", "rag_search_top_k", 10)
 

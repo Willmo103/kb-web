@@ -114,18 +114,17 @@ def cli_import_url(
                 )
 
     client = _get_ollama_client()
+    wiki_entry = ""
     try:
-        wiki_entry = extract_wiki_content(page_data, config, client)
+        wiki_entry = extract_wiki_content(page_data, config, client) or ""
         page_data.description = wiki_entry
     except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"LLM Summary Extraction failed: {str(e)}"
-        )
+        logger.warning(f"LLM Summary Extraction failed/timed out for {cleaned_url} (saved for worker): {e}")
 
-    title = cleaned_url
+    title = page_data.title or cleaned_url
     soup = BeautifulSoup(page_data.html_content, "html5lib")
-    if soup.title:
-        title = soup.title.string
+    if soup.title and soup.title.string:
+        title = soup.title.string.strip()
     if not title:
         title = urlparse(cleaned_url).netloc or cleaned_url
 
