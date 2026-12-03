@@ -234,6 +234,42 @@ async def handle_url_import(
     )
 
 
+@router.post("/import/text", dependencies=[Depends(verify_auth)], response_model=None)
+async def handle_pasted_text_form_import(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    text: str = Form(...),
+    title: Optional[str] = Form(None),
+    source_url: Optional[str] = Form(None),
+    collection_id: Optional[str] = Form(None),
+    new_collection_title: Optional[str] = Form(None),
+) -> RedirectResponse:
+    """Form endpoint importing pasted plain text or Markdown directly as a first-class Article."""
+    from .api import ingest_pasted_text_article
+
+    if not text or not text.strip():
+        return RedirectResponse(
+            url="/import?tab=paste&error=Pasted+text+content+cannot+be+empty.",
+            status_code=303,
+        )
+
+    res = ingest_pasted_text_article(
+        raw_text=text,
+        request=request,
+        background_tasks=background_tasks,
+        title=title,
+        source_url=source_url,
+        collection_id=collection_id,
+        new_collection_title=new_collection_title,
+    )
+    encoded_target = quote_plus(res["url"])
+    success_msg = quote_plus("Pasted text imported as article. AI Wiki and tags are curating in the background.")
+    return RedirectResponse(
+        url=f"/view/page?url={encoded_target}&msg={success_msg}",
+        status_code=303,
+    )
+
+
 # --- Interactive Link Discovery & Crawl API Endpoints ---
 
 

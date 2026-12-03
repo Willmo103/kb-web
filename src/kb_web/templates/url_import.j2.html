@@ -17,6 +17,9 @@
         <button type="button" id="tabSingleBtn" onclick="switchTab('single')" class="py-3 px-4 font-bold text-sm border-b-2 border-indigo-600 text-indigo-660 focus:outline-none transition flex items-center gap-2">
             <span>📄</span> Single Page Ingest
         </button>
+        <button type="button" id="tabPasteBtn" onclick="switchTab('paste')" class="py-3 px-4 font-bold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 focus:outline-none transition flex items-center gap-2">
+            <span>📝</span> Paste Text
+        </button>
         <button type="button" id="tabCrawlBtn" onclick="switchTab('crawl')" class="py-3 px-4 font-bold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 focus:outline-none transition flex items-center gap-2">
             <span>🕷️</span> Crawl & Discover URLs
         </button>
@@ -382,16 +385,73 @@
         </div>
     </div>
 
+    <!-- TAB 5: Import Pasted Text as Article (Issue #134) -->
+    <div id="pasteIngestView" class="hidden bg-white p-8 rounded-xl border border-gray-200 shadow-sm space-y-5">
+        <div>
+            <h1 class="text-2xl font-extrabold text-gray-900 mb-2">📝 Import Pasted Text as Article</h1>
+            <p class="text-sm text-gray-500">
+                Paste plain text or Markdown directly into the Knowledge Base as a full Article—automatically indexed with AI Wiki synthesis, curated tags, taxonomy classification, and vector search embeddings.
+            </p>
+        </div>
+
+        <form id="pasteIngestForm" action="/import/text" method="post" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="paste_title" class="block text-sm font-semibold text-gray-700 mb-2">Article Title (Optional):</label>
+                    <input type="text" id="paste_title" name="title" placeholder="Auto-derived from heading or content if left blank"
+                           class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-gray-900 text-sm" />
+                </div>
+                <div>
+                    <label for="paste_source_url" class="block text-sm font-semibold text-gray-700 mb-2">Reference / Source URL (Optional):</label>
+                    <input type="text" id="paste_source_url" name="source_url" placeholder="Defaults to paste://local/<slug>"
+                           class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-gray-900 text-sm" />
+                </div>
+            </div>
+
+            <div>
+                <label for="paste_text" class="block text-sm font-semibold text-gray-700 mb-2">Pasted Article Content (Plain Text or Markdown):</label>
+                <textarea id="paste_text" name="text" rows="10" required placeholder="Paste article text, research excerpt, meeting transcript, or Markdown document here..."
+                          class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-gray-900 text-sm font-mono"></textarea>
+            </div>
+
+            <div>
+                <label for="paste_collection_id" class="block text-sm font-semibold text-gray-700 mb-2">Assign to Collection:</label>
+                <select id="paste_collection_id" name="collection_id" onchange="toggleNewCollectionInput(this.value, 'pasteNewCollectionDiv', 'paste_new_collection_title')"
+                        class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-gray-900 text-sm">
+                    <option value="">None (General Library)</option>
+                    {% for col in collections %}
+                    <option value="{{ col.id }}">{{ col.title }}</option>
+                    {% endfor %}
+                    <option value="new_collection">+ Create New Collection...</option>
+                </select>
+            </div>
+
+            <div id="pasteNewCollectionDiv" class="hidden">
+                <label for="paste_new_collection_title" class="block text-sm font-semibold text-gray-700 mb-2">New Collection Title:</label>
+                <input type="text" id="paste_new_collection_title" name="new_collection_title" placeholder="My New Collection"
+                       class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-gray-900 text-sm" />
+            </div>
+
+            <div class="pt-2">
+                <button type="submit" class="bg-indigo-600 text-white px-5 py-2.5 rounded-lg hover:bg-indigo-700 font-semibold shadow-sm transition">
+                    Import Pasted Text as Article
+                </button>
+            </div>
+        </form>
+    </div>
+
 </div>
 
 <script>
     // Tab Switcher
     function switchTab(tab) {
         const singleBtn = document.getElementById('tabSingleBtn');
+        const pasteBtn = document.getElementById('tabPasteBtn');
         const crawlBtn = document.getElementById('tabCrawlBtn');
         const repoBtn = document.getElementById('tabRepoBtn');
         const audioBtn = document.getElementById('tabAudioBtn');
         const singleView = document.getElementById('singleIngestView');
+        const pasteView = document.getElementById('pasteIngestView');
         const crawlView = document.getElementById('crawlIngestView');
         const repoView = document.getElementById('repoIngestView');
         const audioView = document.getElementById('audioIngestView');
@@ -400,16 +460,21 @@
         const inactiveClass = "py-3 px-4 font-bold text-sm border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 focus:outline-none transition flex items-center gap-2";
 
         singleBtn.className = inactiveClass;
+        if (pasteBtn) pasteBtn.className = inactiveClass;
         crawlBtn.className = inactiveClass;
         repoBtn.className = inactiveClass;
         if (audioBtn) audioBtn.className = inactiveClass;
 
         singleView.classList.add('hidden');
+        if (pasteView) pasteView.classList.add('hidden');
         crawlView.classList.add('hidden');
         repoView.classList.add('hidden');
         if (audioView) audioView.classList.add('hidden');
 
-        if (tab === 'crawl') {
+        if (tab === 'paste' && pasteBtn && pasteView) {
+            pasteBtn.className = activeClass;
+            pasteView.classList.remove('hidden');
+        } else if (tab === 'crawl') {
             crawlBtn.className = activeClass;
             crawlView.classList.remove('hidden');
         } else if (tab === 'repo') {
@@ -962,6 +1027,8 @@
             if (ytUrl) {
                 document.getElementById('ytAudioUrlInput').value = ytUrl;
             }
+        } else if (urlParams.get('mode') === 'paste' || urlParams.get('tab') === 'paste') {
+            switchTab('paste');
         }
     });
 </script>

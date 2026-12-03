@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.16] - Unreleased
 ### Added
+- **Import Pasted Text as Article — Issue #134 (`routers/api.py`, `routers/admin.py`, `templates/url_import.j2.html`)**:
+  - Added `POST /api/import/text` and `POST /import/text` (`ingest_pasted_text_article`) to import pasted plain text or Markdown directly as a first-class Article (`FetchedPage` under `paste://local/<slug>-<hash>` or custom reference URL) with automatic title derivation, collection assignment, image caching, and background AI Wiki/tag/embedding curation.
+  - Added **📝 Paste Text** tab (`tabPasteBtn` / `pasteIngestView`) on `/import`.
 - **Browser Extension v2 Companion Popup, Search, Sync & Agent Tools (`browser_extension/`, `routers/extension_api.py`, `utils.py`, `server.py`)**:
   - Upgraded browser extension to v2.0 (`popup.html`, `popup.js`, `sandbox.html`, `manifest.json`) with a 5-tab modal popup:
     - **Ingest Tab**: Immediate HTML-to-Markdown conversion (`POST /api/ext/import-page`), instant `Download Article (.md)` (including optional auto-download on post), and live-polled `Download Wiki (.md)` (`GET /api/ext/page-markdown`).
