@@ -4,6 +4,16 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('endpoint').value = data.apiEndpoint || 'http://localhost:8050/api/import/html';
         document.getElementById('apiKey').value = data.apiKey || '';
     });
+
+    const eye = document.getElementById('toggleApiKeyEye');
+    const keyInput = document.getElementById('apiKey');
+    if (eye && keyInput) {
+        eye.addEventListener('click', () => {
+            const hidden = keyInput.type === 'password';
+            keyInput.type = hidden ? 'text' : 'password';
+            eye.textContent = hidden ? '🙈' : '👁️';
+        });
+    }
 });
 
 // Capture form values and persist them to sync storage

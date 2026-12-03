@@ -169,6 +169,9 @@ def handle_html_import(
                         "status": "success",
                         "message": "Content unchanged. Skipping ingestion.",
                         "url": url,
+                        "title": existing.title or page_data.title,
+                        "md_content": existing.md_content or page_data.md_content,
+                        "wiki_content": existing.description or "",
                         "view_url": view_url,
                     }
                 else:
@@ -222,7 +225,13 @@ def handle_html_import(
 
     background_tasks.add_task(_curate_imported_html_page, page_data, view_url)
 
-    return {"status": "success", "url": url, "view_url": view_url}
+    return {
+        "status": "success",
+        "url": url,
+        "title": page_data.title,
+        "md_content": page_data.md_content,
+        "view_url": view_url,
+    }
 
 
 @router.post(

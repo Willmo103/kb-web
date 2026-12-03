@@ -410,6 +410,18 @@ def chunk_text_with_overlap(
     return [c.strip() for c in chunks if c.strip()]
 
 
+def get_youtube_cookiefile(config_obj=None) -> Optional[str]:
+    """Returns the path to the synced Netscape YouTube cookies file if present and non-empty."""
+    cfg = config_obj or default_config
+    try:
+        cookie_path = cfg.configs_dir / "youtube_cookies.txt"
+        if cookie_path.exists() and cookie_path.is_file() and cookie_path.stat().st_size > 0:
+            return str(cookie_path)
+    except Exception:
+        pass
+    return None
+
+
 def fetch_youtube_video_page(url: str, video_id: str) -> HTMLPage:
     """Retrieves YouTube video metadata and pulls subtitle transcripts to construct custom HTML/markdown documents."""
     title = f"YouTube Video {video_id}"
@@ -435,6 +447,9 @@ def fetch_youtube_video_page(url: str, video_id: str) -> HTMLPage:
             "no_warnings": True,
             "logger": QuietLogger(),
         }
+        cookiefile = get_youtube_cookiefile()
+        if cookiefile:
+            ydl_opts["cookiefile"] = cookiefile
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
             title = info.get("title", title)
@@ -814,6 +829,9 @@ def save_youtube_metadata_helper(
             "no_warnings": True,
             "logger": QuietLogger(),
         }
+        cookiefile = get_youtube_cookiefile()
+        if cookiefile:
+            ydl_opts["cookiefile"] = cookiefile
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
             creator = (
@@ -1459,6 +1477,9 @@ def download_youtube_video(video_id: str, config_obj=None) -> str:
                 "quiet": True,
                 "no_warnings": True,
             }
+            cookiefile = get_youtube_cookiefile(config_obj)
+            if cookiefile:
+                ydl_opts_info["cookiefile"] = cookiefile
             video_url = f"https://www.youtube.com/watch?v={video_id}"
             with yt_dlp.YoutubeDL(ydl_opts_info) as ydl:
                 info = ydl.extract_info(video_url, download=False)
@@ -1493,6 +1514,9 @@ def download_youtube_video(video_id: str, config_obj=None) -> str:
         "quiet": True,
         "no_warnings": True,
     }
+    cookiefile = get_youtube_cookiefile(config_obj)
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
 
     video_url = f"https://www.youtube.com/watch?v={video_id}"
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -1594,6 +1618,9 @@ def download_youtube_audio(video_id: str, config_obj=None) -> str:
         "quiet": True,
         "no_warnings": True,
     }
+    cookiefile = get_youtube_cookiefile(config_obj)
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         ydl.download([url1])

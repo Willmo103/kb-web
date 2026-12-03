@@ -220,7 +220,10 @@
 
                     <div class="border-t border-gray-100 dark:border-slate-700 pt-4">
                         <label for="api_key" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">Browser Extension & Client API Key</label>
-                        <input type="text" name="api_key" id="api_key" value="{{ config.api_key or '' }}" class="block w-full text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Shared API key (leave blank to disable client authentication)" />
+                        <div class="relative">
+                            <input type="password" name="api_key" id="api_key" value="{{ config.api_key or '' }}" class="block w-full text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 pr-9 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Shared API key (leave blank to disable client authentication)" />
+                            <span onclick="toggleSecretInput('api_key', this)" title="Show / Hide API Key" role="button" tabindex="0" class="password-eye-toggle absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer select-none text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-xs">👁️</span>
+                        </div>
                         <p class="text-[11px] text-gray-400 mt-1">Used by the Chrome/Firefox browser extension and external scripts when authenticating against API endpoints.</p>
                     </div>
 
@@ -231,7 +234,10 @@
                         </div>
                         <div>
                             <label for="gotify_token" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">Gotify App Token</label>
-                            <input type="text" name="gotify_token" id="gotify_token" value="{{ config.gotify_token or '' }}" class="block w-full text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="e.g. A1B2C3D4" />
+                            <div class="relative">
+                                <input type="password" name="gotify_token" id="gotify_token" value="{{ config.gotify_token or '' }}" class="block w-full text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 pr-9 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="e.g. A1B2C3D4" />
+                                <span onclick="toggleSecretInput('gotify_token', this)" title="Show / Hide Gotify Token" role="button" tabindex="0" class="password-eye-toggle absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer select-none text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-xs">👁️</span>
+                            </div>
                         </div>
                     </div>
                     <div class="flex items-center">
@@ -248,7 +254,10 @@
                         </div>
                         <div>
                             <label for="qdrant_api_key" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">Qdrant API Key</label>
-                            <input type="text" name="qdrant_api_key" id="qdrant_api_key" value="{{ config.qdrant_api_key or '' }}" class="block w-full text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Qdrant API Key (leave blank if none)" />
+                            <div class="relative">
+                                <input type="password" name="qdrant_api_key" id="qdrant_api_key" value="{{ config.qdrant_api_key or '' }}" class="block w-full text-xs font-mono border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 pr-9 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Qdrant API Key (leave blank if none)" />
+                                <span onclick="toggleSecretInput('qdrant_api_key', this)" title="Show / Hide Qdrant API Key" role="button" tabindex="0" class="password-eye-toggle absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer select-none text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-xs">👁️</span>
+                            </div>
                         </div>
                     </div>
 
@@ -358,11 +367,17 @@
                     <form action="/admin/change-password" method="post" class="space-y-4">
                         <div>
                             <label for="current_password" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">Current Password</label>
-                            <input type="password" name="current_password" id="current_password" class="block w-full text-xs border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required />
+                            <div class="relative">
+                                <input type="password" name="current_password" id="current_password" class="block w-full text-xs border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 pr-9 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required />
+                                <span onclick="toggleSecretInput('current_password', this)" title="Show / Hide Current Password" role="button" tabindex="0" class="password-eye-toggle absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer select-none text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-xs">👁️</span>
+                            </div>
                         </div>
                         <div>
                             <label for="new_password" class="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">New Password</label>
-                            <input type="password" name="new_password" id="new_password" class="block w-full text-xs border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required />
+                            <div class="relative">
+                                <input type="password" name="new_password" id="new_password" class="block w-full text-xs border border-gray-300 dark:border-slate-600 rounded-lg p-2.5 pr-9 bg-white dark:bg-slate-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required />
+                                <span onclick="toggleSecretInput('new_password', this)" title="Show / Hide New Password" role="button" tabindex="0" class="password-eye-toggle absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer select-none text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 text-xs">👁️</span>
+                            </div>
                         </div>
                         <button type="submit" class="w-full bg-gray-900 hover:bg-black text-white text-xs font-bold py-2.5 px-4 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
                             <span>🔑</span> Update Password
@@ -1049,7 +1064,8 @@
                         <div>
                             <div class="font-bold text-gray-800">{{ k.name }}</div>
                             <div class="font-mono text-gray-500 text-[11px] flex items-center gap-1.5 mt-0.5">
-                                <span>{{ k.key[:8] }}...{{ k.key[-8:] }}</span>
+                                <span data-masked="{{ k.key[:8] }}...{{ k.key[-8:] }}" data-full="{{ k.key }}" data-visible="0">{{ k.key[:8] }}...{{ k.key[-8:] }}</span>
+                                <span onclick="toggleCliKeySpan(this)" title="Show / Hide Plaintext Key" role="button" tabindex="0" class="password-eye-toggle cursor-pointer select-none text-gray-500 hover:text-gray-800 text-xs">👁️</span>
                                 <button type="button" onclick="copyToClipboard('{{ k.key }}', this)" class="text-indigo-600 hover:text-indigo-800 font-bold hover:underline transition text-[11px]" title="Copy full API Key to clipboard">
                                     📋 Copy
                                 </button>
@@ -2477,6 +2493,31 @@
         document.getElementById('head_prompt_id').value = id;
         document.getElementById('head_prompt_type').value = type;
         document.getElementById('setPromptHeadForm').submit();
+    }
+
+    function toggleSecretInput(inputId, eyeEl) {
+        const inp = document.getElementById(inputId);
+        if (!inp) return;
+        const hidden = inp.type === 'password';
+        inp.type = hidden ? 'text' : 'password';
+        if (eyeEl) {
+            eyeEl.textContent = hidden ? '🙈' : '👁️';
+        }
+    }
+
+    function toggleCliKeySpan(eyeEl) {
+        const keySpan = eyeEl ? eyeEl.previousElementSibling : null;
+        if (!keySpan) return;
+        const isVis = keySpan.getAttribute('data-visible') === '1';
+        if (isVis) {
+            keySpan.textContent = keySpan.getAttribute('data-masked') || '';
+            keySpan.setAttribute('data-visible', '0');
+            eyeEl.textContent = '👁️';
+        } else {
+            keySpan.textContent = keySpan.getAttribute('data-full') || '';
+            keySpan.setAttribute('data-visible', '1');
+            eyeEl.textContent = '🙈';
+        }
     }
 
     function copyToClipboard(text, btnEl) {

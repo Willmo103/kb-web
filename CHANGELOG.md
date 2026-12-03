@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.16] - Unreleased
 ### Added
+- **Browser Extension v2 Companion Popup, Search, Sync & Agent Tools (`browser_extension/`, `routers/extension_api.py`, `utils.py`, `server.py`)**:
+  - Upgraded browser extension to v2.0 (`popup.html`, `popup.js`, `sandbox.html`, `manifest.json`) with a 5-tab modal popup:
+    - **Ingest Tab**: Immediate HTML-to-Markdown conversion (`POST /api/ext/import-page`), instant `Download Article (.md)` (including optional auto-download on post), and live-polled `Download Wiki (.md)` (`GET /api/ext/page-markdown`).
+    - **Chat Tab**: `localStorage`-persisted chat backed by the server's `wiki_curation` Agent Configuration (`GET/POST /api/ext/chat`), custom user system prompt, browser variable injection (`{{selection}}`, `{{url}}`, `{{title}}`, `{{page_text}}`, `{{page_markdown}}`), active-tab JavaScript execution (`chrome.scripting.executeScript`), sandboxed WebAssembly Python execution (Pyodide in `sandbox.html`), and downloadable file creation tool.
+    - **History Tab**: `localStorage`-persisted upload history with one-click `Download Article` and `Download Wiki` actions.
+    - **Search Tab**: Unified lexical FTS and semantic vector RAG search (`GET /api/ext/search`) across articles, videos, and notes with direct Markdown/Wiki downloads.
+    - **Sync Tab**: Selective or full browser bookmark sync into `kb-web` `/links` (`POST /api/ext/bookmarks/sync`) and one-click browser YouTube cookie sync (`POST /api/ext/youtube/cookies`) into Netscape cookie format consumed automatically by `yt-dlp` (`get_youtube_cookiefile` in `utils.py`).
+- **Password & Sensitive Input Visibility Eye Toggles (`templates/login.j2.html`, `templates/admin.j2.html`, `browser_extension/`)**:
+  - Masked plaintext secret inputs (`api_key`, `gotify_token`, `qdrant_api_key`) as `type="password"` and added clickable eye-toggle spans (`👁️` / `🙈`) across `/login`, `/admin` (API keys, tokens, password change fields, and CLI API keys), and browser extension settings.
 - **Obsidian Vault CLI Sync & Server Path Configuration (`kb-web-cli`, `routers/cli_api.py`, `config.py`, `obsidian_export.py`)**:
   - Added `kb-cli obsidian config` (`--vault`, `--sources-dir`, `--articles-dir`) and `kb-cli obsidian sync` (`--dry-run`, `--delete-stale`) in `kb-web-cli`.
   - Fetches fresh Obsidian vault ZIP exports from `GET /api/cli/export/obsidian`, unpacks `_sources/` and `articles/` into configurable vault subpaths (default `/_sources` and `/reference/articles`), and diffs SHA-256 hashes to sync only added/changed files without touching unrelated user notes.
