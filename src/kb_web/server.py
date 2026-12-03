@@ -80,6 +80,18 @@ async def lifespan(app: FastAPI):
             "Please configure a unique KB_API_KEY in production."
         )
 
+    # Sync cached images from database to static/cached_images
+    try:
+        from kb_web.base import db_session
+        from kb_web.image_cache import sync_cached_images_to_disk
+
+        with db_session() as session:
+            synced = sync_cached_images_to_disk(session)
+            if synced:
+                logger.info(f"Synced {synced} cached image(s) to public static directory.")
+    except Exception as e:
+        logger.debug(f"Cached image disk sync skipped: {e}")
+
     # Start autonomous background worker engine
     try:
         from .worker import autonomous_worker
@@ -174,8 +186,8 @@ async def log_request_middleware(request: Request, call_next):
 async def security_and_auth_middleware(request: Request, call_next):
     path = request.url.path
 
-    # 1. Allow public metadata, login/logout, and static assets
-    if path in PUBLIC_EXACT_PATHS or path.startswith("/static/"):
+    # 1. Allow public metadata, login/logout, static assets, and API CORS preflight
+    if path in PUBLIC_EXACT_PATHS or path.startswith("/static/") or (request.method == "OPTIONS" and path.startswith("/api/")):
         response = await call_next(request)
         _inject_security_headers(response)
         return response
@@ -315,6 +327,16 @@ static_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(chrome-extension|moz-extension)://.*$",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # Import and register routers
 from .routers import (  # noqa: E402
     auth,
@@ -322,6 +344,7 @@ from .routers import (  # noqa: E402
     sites,
     admin,
     api,
+    extension_api,
     collections,
     graph,
     cli_api,
@@ -347,6 +370,7 @@ app.include_router(pages.router)
 app.include_router(sites.router)
 app.include_router(admin.router)
 app.include_router(api.router)
+app.include_router(extension_api.router)
 app.include_router(rest_api.router)
 app.include_router(collections.router)
 app.include_router(graph.router)

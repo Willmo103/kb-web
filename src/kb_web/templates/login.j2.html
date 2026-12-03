@@ -16,8 +16,15 @@
             <input type="hidden" name="next" value="{{ next or '' }}">
             <div>
                 <label for="password" class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-2">Passphrase</label>
-                <input type="password" id="password" name="password" required autofocus
-                       class="w-full px-3 py-2 bg-white border border-gray-300 text-gray-900 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                <div class="relative">
+                    <input type="password" id="password" name="password" required autofocus
+                           class="w-full px-3 py-2 pr-10 bg-white border border-gray-300 text-gray-900 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                    <span onclick="const inp = document.getElementById('password'); const hide = inp.type === 'password'; inp.type = hide ? 'text' : 'password'; this.textContent = hide ? '🙈' : '👁️';"
+                          title="Show / Hide Passphrase"
+                          role="button"
+                          tabindex="0"
+                          class="password-eye-toggle absolute inset-y-0 right-0 pr-3 flex items-center cursor-pointer select-none text-gray-500 hover:text-gray-800 text-sm">👁️</span>
+                </div>
             </div>
             <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded transition shadow-sm">
                 Authenticate Session

@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 from urllib.parse import unquote_plus, quote_plus, urlparse
+from fastapi.responses import Response
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -227,6 +228,42 @@ async def handle_url_import(
     success_msg = quote_plus(
         "Import started in background. Content is being fetched and processed."
     )
+    return RedirectResponse(
+        url=f"/view/page?url={encoded_target}&msg={success_msg}",
+        status_code=303,
+    )
+
+
+@router.post("/import/text", dependencies=[Depends(verify_auth)], response_model=None)
+async def handle_pasted_text_form_import(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    text: str = Form(...),
+    title: Optional[str] = Form(None),
+    source_url: Optional[str] = Form(None),
+    collection_id: Optional[str] = Form(None),
+    new_collection_title: Optional[str] = Form(None),
+) -> RedirectResponse:
+    """Form endpoint importing pasted plain text or Markdown directly as a first-class Article."""
+    from .api import ingest_pasted_text_article
+
+    if not text or not text.strip():
+        return RedirectResponse(
+            url="/import?tab=paste&error=Pasted+text+content+cannot+be+empty.",
+            status_code=303,
+        )
+
+    res = ingest_pasted_text_article(
+        raw_text=text,
+        request=request,
+        background_tasks=background_tasks,
+        title=title,
+        source_url=source_url,
+        collection_id=collection_id,
+        new_collection_title=new_collection_title,
+    )
+    encoded_target = quote_plus(res["url"])
+    success_msg = quote_plus("Pasted text imported as article. AI Wiki and tags are curating in the background.")
     return RedirectResponse(
         url=f"/view/page?url={encoded_target}&msg={success_msg}",
         status_code=303,
@@ -1274,6 +1311,26 @@ def export_database() -> FileResponse:
         filename=dest_file.name,
         media_type="application/json",
         headers={"Content-Disposition": f"attachment; filename={dest_file.name}"},
+    )
+
+
+@router.get("/admin/export/obsidian", dependencies=[Depends(verify_auth)], response_model=None)
+def export_obsidian_vault() -> Response:
+    """Exports all ingested articles and YouTube transcripts (excluding Obsidian notes)
+    into a structured ZIP vault containing `_sources/` and `articles/` with frontmatter,
+    Obsidian tags, and nearest-neighbor backlinks.
+    """
+    from ..obsidian_export import build_obsidian_vault_zip
+
+    with db_session() as session:
+        zip_bytes = build_obsidian_vault_zip(session=session, config=config)
+
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"kb_obsidian_vault_{ts}.zip"
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
 

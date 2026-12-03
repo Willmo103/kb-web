@@ -1,12 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "KB Ingest Target",
-  "version": "1.0",
-  "description": "Send active tab HTML to your personal Knowledge Base.",
+  "name": "KB Web Companion",
+  "version": "2.0.0",
+  "description": "Ingest pages with instant Markdown/Wiki downloads, FTS & RAG search, bookmark & YouTube cookie sync, and AI Chat with JS & WASM Python tools.",
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "bookmarks",
+    "cookies",
+    "downloads",
+    "contextMenus"
   ],
   "host_permissions": [
     "http://*/*",
@@ -16,11 +20,21 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Send Page to KB"
+    "default_popup": "popup.html",
+    "default_title": "Open KB Web Companion"
   },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": false
+  },
+  "sandbox": {
+    "pages": [
+      "sandbox.html"
+    ]
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+    "sandbox": "sandbox allow-scripts allow-downloads; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; child-src 'self';"
   },
   "icons": {
     "16": "icons/icon16.png",

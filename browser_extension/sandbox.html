@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>KB WASM Python Sandbox</title>
+  </head>
+  <body>
+    <script>
+      let pyodideReadyPromise = null;
+
+      async function ensurePyodide() {
+        if (!pyodideReadyPromise) {
+          pyodideReadyPromise = new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js";
+            script.onload = async () => {
+              try {
+                const py = await loadPyodide({
+                  indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/",
+                });
+                resolve(py);
+              } catch (err) {
+                reject(err);
+              }
+            };
+            script.onerror = () => reject(new Error("Failed to load Pyodide WASM runtime from CDN."));
+            document.head.appendChild(script);
+          });
+        }
+        return pyodideReadyPromise;
+      }
+
+      window.addEventListener("message", async (event) => {
+        const msg = event.data;
+        if (!msg || msg.type !== "RUN_WASM_PYTHON") return;
+        const { requestId, code } = msg;
+        try {
+          const pyodide = await ensurePyodide();
+          let stdoutBuf = [];
+          let stderrBuf = [];
+          pyodide.setStdout({ batched: (str) => stdoutBuf.push(str) });
+          pyodide.setStderr({ batched: (str) => stderrBuf.push(str) });
+          const result = await pyodide.runPythonAsync(code);
+          const resultStr = result !== undefined && result !== null ? String(result) : "";
+          event.source.postMessage(
+            {
+              type: "WASM_PYTHON_RESULT",
+              requestId,
+              ok: true,
+              stdout: stdoutBuf.join("\n"),
+              stderr: stderrBuf.join("\n"),
+              result: resultStr,
+            },
+            "*"
+          );
+        } catch (err) {
+          event.source.postMessage(
+            {
+              type: "WASM_PYTHON_RESULT",
+              requestId,
+              ok: false,
+              error: err && err.message ? err.message : String(err),
+            },
+            "*"
+          );
+        }
+      });
+    </script>
+  </body>
+</html>
