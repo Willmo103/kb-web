@@ -8,6 +8,7 @@ import logging
 from urllib.parse import urlparse, urljoin
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Query
+from pydantic import BaseModel
 from html2text import HTML2Text
 from bs4 import BeautifulSoup  # type: ignore
 
@@ -15,11 +16,12 @@ from ..base import (
     config,
     _jinja_env,
     _get_ollama_client,
+    is_request_authenticated,
     verify_api_key,
     db_session,
 )
 from ..models import HTMLPage, HTMLImportPayload, extract_youtube_video_id
-from ..models_orm import FetchedPage, PageVersion
+from ..models_orm import Collection, CollectionItem, FetchedPage, PageVersion, WikiVersion
 from ..html_cleaner import html_to_clean_markdown, extract_links_from_raw_html
 from ..utils import (
     extract_wiki_content,
@@ -72,6 +74,15 @@ def _curate_imported_html_page(page_data: HTMLPage, view_url: str) -> None:
                     page.description = serialized.get("description")
                     page.title = serialized.get("title")
                     page.wiki_model = serialized.get("wiki_model")
+                    session.add(
+                        WikiVersion(
+                            url=page_data.url,
+                            title=page.title,
+                            wiki_content=wiki_entry,
+                            model_name=serialized.get("wiki_model") or config.ollama_model,
+                            created_at=datetime_now_str(),
+                        )
+                    )
                 if tags:
                     page.tags = serialized.get("tags")
             else:
@@ -169,6 +180,9 @@ def handle_html_import(
                         "status": "success",
                         "message": "Content unchanged. Skipping ingestion.",
                         "url": url,
+                        "title": existing.title or page_data.title,
+                        "md_content": existing.md_content or page_data.md_content,
+                        "wiki_content": existing.description or "",
                         "view_url": view_url,
                     }
                 else:
@@ -222,7 +236,13 @@ def handle_html_import(
 
     background_tasks.add_task(_curate_imported_html_page, page_data, view_url)
 
-    return {"status": "success", "url": url, "view_url": view_url}
+    return {
+        "status": "success",
+        "url": url,
+        "title": page_data.title,
+        "md_content": page_data.md_content,
+        "view_url": view_url,
+    }
 
 
 @router.post(
@@ -301,6 +321,217 @@ def handle_page_import(
     background_tasks.add_task(_curate_imported_html_page, payload, view_url)
 
     return {"status": "success", "url": payload.url, "view_url": view_url}
+
+
+class PastedTextImportPayload(BaseModel):
+    text: str
+    title: Optional[str] = None
+    source_url: Optional[str] = None
+    collection_id: Optional[str | int] = None
+    new_collection_title: Optional[str] = None
+    tags: Optional[List[str]] = None
+
+
+def _derive_pasted_article_title_and_url(
+    raw_text: str,
+    explicit_title: Optional[str] = None,
+    explicit_url: Optional[str] = None,
+) -> tuple[str, str]:
+    """Derives a clean title and canonical `paste://local/<slug>-<hash>` URL for pasted text."""
+    import re
+
+    title = (explicit_title or "").strip()
+    if not title:
+        for line in raw_text.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if stripped.startswith("#"):
+                title = stripped.lstrip("#").strip()
+            else:
+                title = stripped[:90]
+            if title:
+                break
+    if not title:
+        title = "Pasted Article"
+
+    custom_url = (explicit_url or "").strip()
+    if custom_url and custom_url.startswith(("http://", "https://", "paste://")):
+        canonical_url = custom_url
+    else:
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48] or "article"
+        digest = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()[:8]
+        canonical_url = f"paste://local/{slug}-{digest}"
+
+    return title, canonical_url
+
+
+def ingest_pasted_text_article(
+    raw_text: str,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    title: Optional[str] = None,
+    source_url: Optional[str] = None,
+    collection_id: Optional[str | int] = None,
+    new_collection_title: Optional[str] = None,
+    tags: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Ingests pasted plain text or Markdown directly as a first-class Article (`FetchedPage`)."""
+    import html as html_lib
+    import re
+    from datetime import datetime, timezone
+    from ..config import DEFAULT_RAG_SYSTEM_PROMPT, DEFAULT_TAXONOMY_SYSTEM_PROMPT
+
+    cleaned_text = (raw_text or "").strip()
+    if not cleaned_text:
+        raise HTTPException(status_code=400, detail="Pasted text content cannot be empty.")
+
+    resolved_title, canonical_url = _derive_pasted_article_title_and_url(
+        cleaned_text, explicit_title=title, explicit_url=source_url
+    )
+
+    extracted_links = list(
+        dict.fromkeys(re.findall(r"https?://[^\s)\]>\"']+", cleaned_text))
+    )
+    escaped_body = html_lib.escape(cleaned_text)
+    synthetic_html = (
+        f"<html><head><title>{html_lib.escape(resolved_title)}</title></head>"
+        f"<body><article><h1>{html_lib.escape(resolved_title)}</h1>"
+        f"<pre>{escaped_body}</pre></article></body></html>"
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    resolved_col_id: Optional[int] = None
+    with db_session() as session:
+        if new_collection_title and str(new_collection_title).strip():
+            col_title = str(new_collection_title).strip()
+            col = session.query(Collection).filter_by(title=col_title).first()
+            if not col:
+                col = Collection(
+                    title=col_title,
+                    visibility="private",
+                    rag_system_prompt=DEFAULT_RAG_SYSTEM_PROMPT,
+                    taxonomy_system_prompt=DEFAULT_TAXONOMY_SYSTEM_PROMPT,
+                    general_system_context="{}",
+                    created_at=now_iso,
+                )
+                session.add(col)
+                session.flush()
+            resolved_col_id = col.id
+        elif collection_id is not None and str(collection_id).strip().isdigit():
+            resolved_col_id = int(str(collection_id).strip())
+
+    page_data = HTMLPage(
+        url=canonical_url,
+        title=resolved_title,
+        html_content=synthetic_html,
+        md_content=cleaned_text,
+        links=extracted_links,
+        html_content_hash=hashlib.sha256(synthetic_html.encode("utf-8")).hexdigest(),
+        md_content_hash=hashlib.sha256(cleaned_text.encode("utf-8")).hexdigest(),
+        fetched_at=now_iso,
+        description="",
+        keywords=[],
+        tags=tags or [],
+        collection_id=resolved_col_id,
+    )
+
+    base_url = str(request.base_url).rstrip("/")
+    view_url = f"{base_url}/view/page?url={page_data.safe_url}"
+
+    serialized, _ = serialize_page_for_db(page_data)
+    with db_session() as session:
+        if getattr(config, "cache_images_on_import", True) and page_data.md_content:
+            try:
+                from ..image_cache import cache_and_rewrite_markdown_images
+
+                rewritten_md, cached_img_count = cache_and_rewrite_markdown_images(
+                    page_data.md_content,
+                    base_url=canonical_url if canonical_url.startswith("http") else "",
+                    session=session,
+                    max_bytes=getattr(config, "image_cache_max_bytes", 10485760),
+                    allow_internal=getattr(config, "allow_internal_urls", False),
+                )
+                if cached_img_count > 0:
+                    page_data.md_content = rewritten_md
+                    page_data.md_content_hash = hashlib.sha256(
+                        rewritten_md.encode("utf-8")
+                    ).hexdigest()
+                    serialized["md_content"] = page_data.md_content
+                    serialized["md_content_hash"] = page_data.md_content_hash
+            except Exception:
+                pass
+
+        existing = session.query(FetchedPage).filter_by(url=canonical_url).first()
+        if existing:
+            if existing.md_content_hash != page_data.md_content_hash:
+                session.add(
+                    PageVersion(
+                        url=existing.url,
+                        title=existing.title,
+                        html_content=existing.html_content,
+                        md_content=existing.md_content,
+                        links=existing.links,
+                        html_content_hash=existing.html_content_hash,
+                        md_content_hash=existing.md_content_hash,
+                        fetched_at=existing.fetched_at,
+                        description=existing.description,
+                        keywords=existing.keywords,
+                        tags=existing.tags,
+                    )
+                )
+            for k, v in serialized.items():
+                setattr(existing, k, v)
+        else:
+            session.add(FetchedPage(**serialized))
+
+        if resolved_col_id:
+            existing_ci = (
+                session.query(CollectionItem)
+                .filter_by(collection_id=resolved_col_id, source_id=canonical_url)
+                .first()
+            )
+            if not existing_ci:
+                session.add(
+                    CollectionItem(
+                        collection_id=resolved_col_id,
+                        source_type="articles",
+                        source_id=canonical_url,
+                        item_note="",
+                        item_order=0,
+                        added_at=now_iso,
+                    )
+                )
+
+    background_tasks.add_task(_curate_imported_html_page, page_data, view_url)
+
+    return {
+        "status": "success",
+        "url": canonical_url,
+        "title": resolved_title,
+        "view_url": view_url,
+    }
+
+
+@router.post("/api/import/text", response_model=None)
+def handle_pasted_text_api_import(
+    payload: PastedTextImportPayload,
+    request: Request,
+    background_tasks: BackgroundTasks,
+) -> Dict[str, Any]:
+    """JSON endpoint to import pasted plain text or Markdown as a first-class Article."""
+    if not is_request_authenticated(request):
+        raise HTTPException(status_code=401, detail="Unauthorized: Authentication required.")
+    return ingest_pasted_text_article(
+        raw_text=payload.text,
+        request=request,
+        background_tasks=background_tasks,
+        title=payload.title,
+        source_url=payload.source_url,
+        collection_id=payload.collection_id,
+        new_collection_title=payload.new_collection_title,
+        tags=payload.tags,
+    )
 
 
 def datetime_now_str() -> str:

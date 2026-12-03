@@ -87,7 +87,10 @@
     />
 
     <label for="apiKey">Ingestion API Key:</label>
-    <input type="password" id="apiKey" placeholder="e.g. secret-api-key" />
+    <div style="position: relative; display: flex; align-items: center;">
+      <input type="password" id="apiKey" placeholder="e.g. secret-api-key" style="padding-right: 34px;" />
+      <span id="toggleApiKeyEye" title="Show / Hide API Key" style="position: absolute; right: 10px; top: 55%; transform: translateY(-50%); cursor: pointer; user-select: none; font-size: 14px;">👁️</span>
+    </div>
 
     <button id="save">Save Configurations</button>
     <button id="testConn" style="margin-top: 8px; background-color: #268bd2;">Test Connection & Credentials</button>
